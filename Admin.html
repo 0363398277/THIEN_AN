@@ -49,6 +49,19 @@
         #editor-container { height: 180px; background-color: #fff; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; font-size: 15px; }
         .ql-toolbar { border-top-left-radius: 6px; border-top-right-radius: 6px; background-color: #f8f9fa; }
         
+        .btn-fill-info { width: 100%; padding: 10px; margin-bottom: 10px; background: #f39c12; color: #fff; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
+        .btn-fill-info:hover { background: #d68910; }
+        .pager { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 18px 0; }
+        .pager button { min-width: 40px; padding: 8px 12px; border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .pager button:hover:not(:disabled) { background: #eef2f5; }
+        .pager button.active { background: #27ae60; color: #fff; border-color: #27ae60; }
+        .pager button:disabled { opacity: .45; cursor: default; }
+        .pager span { color: #94a3b8; }
+        .desc-preview { margin-top: 10px; padding: 12px 14px; background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 6px; font-size: 14px; color: #334155; word-break: break-all; }
+        .desc-preview .dp-title { font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 6px; text-transform: uppercase; }
+        .desc-preview p { margin: 0; min-height: 1.2em; }
+        #editModeBanner { padding: 10px 14px; border-radius: 6px; font-weight: 700; margin-bottom: 16px; background: #e8f8ee; color: #1e7e46; }
+        #editModeBanner.editing { background: #fff4e0; color: #b9680a; }
         .btn-submit { width: 100%; padding: 14px; background-color: #27ae60; color: #ffffff; border: none; border-radius: 6px; font-size: 17px; font-weight: bold; cursor: pointer; margin-top: 20px; }
         .btn-submit:hover { background-color: #219150; }
         #msg { margin-top: 15px; text-align: center; font-weight: bold; padding: 12px; border-radius: 6px; font-size: 15px; }
@@ -150,6 +163,10 @@ table.sales-table td:nth-last-child(-n+4) {
     width: 1%;
     white-space: nowrap;
 }
+    
+        /* Cuộn trong popup không kéo theo trang nền */
+        .modal-overlay { overscroll-behavior: contain; }
+        .modal-card { overscroll-behavior: contain; }
     </style>
 </head>
 <body>
@@ -179,6 +196,7 @@ table.sales-table td:nth-last-child(-n+4) {
 
     <!-- TAB 1: THÊM SẢN PHẨM -->
     <div id="tabAddProduct" class="tab-content active">
+        <div id="editModeBanner">➕ Đang ở chế độ THÊM MỚI sản phẩm</div>
         <form id="productForm">
             <div class="form-group">
                 <label for="maSP">Mã SP</label>
@@ -192,6 +210,13 @@ table.sales-table td:nth-last-child(-n+4) {
                 <label for="giaSP">Giá SP (đ)</label>
                 <input type="text" id="giaSP" required placeholder="Nhập Giá sản phẩm (Ví dụ: 1000000)">
             </div>
+            <div class="form-group">
+                <label for="donViTinh">Đơn vị tính</label>
+                <input type="text" id="donViTinh" required list="donViTinhList" placeholder="Ví dụ: cái, bộ, mét, kg ...">
+                <datalist id="donViTinhList">
+                    <option value="cái"><option value="chiếc"><option value="bộ"><option value="cặp"><option value="mét"><option value="kg"><option value="hộp"><option value="gói"><option value="cuộn"><option value="tờ">
+                </datalist>
+            </div>
 			
 			<div class="form-group">
 				<label for="soLuong">Số Lượng</label>
@@ -200,7 +225,7 @@ table.sales-table td:nth-last-child(-n+4) {
 
             <div class="form-group">
                 <label for="diem">Điểm</label>
-                <input type="number" id="diem" required placeholder="Nhập Điểm tích lũy / đánh giá">
+                <input type="number" id="diem" step="any" required placeholder="Nhập Điểm tích lũy / đánh giá">
             </div>
             <div class="form-group">
                 <label for="anh">Link Ảnh Sản Phẩm (URL)</label>
@@ -212,10 +237,12 @@ table.sales-table td:nth-last-child(-n+4) {
             </div>
             <div class="form-group">
                 <label>Thông tin chi tiết</label>
+                <button type="button" class="btn-fill-info" onclick="fillProductInfo()">🔄 Cập nhật thông tin (lấy Tên, Giá / Đơn vị ở trên đưa xuống)</button>
                 <div id="editor-container"></div>
             </div>
             <div class="form-action-buttons">
                 <button type="submit" id="btnSave" class="btn-submit">Lưu Sản Phẩm</button>
+                <button type="button" id="btnAddNew" class="btn-submit" style="display:none; background:#2980b9;" onclick="addAsNewProduct()">➕ Thêm mới (lưu thành sản phẩm mới)</button>
                 <button type="button" id="btnCancelEdit" class="btn-submit" style="display:none; background:#7f8c8d;" onclick="cancelEditProduct()">Hủy sửa</button>
                 <button type="button" id="btnDeleteProduct" class="btn-submit btn-delete-product" style="display:none;" onclick="deleteEditingProduct()">Xóa sản phẩm</button>
             </div>
@@ -230,7 +257,9 @@ table.sales-table td:nth-last-child(-n+4) {
             <button class="btn-search" onclick="loadProducts()">Xem Sản Phẩm</button>
         </div>
         <div id="viewStatus" style="text-align: center; font-weight: bold; margin-bottom: 12px; font-size: 14px;"></div>
+        <div class="pager" id="productPagerTop"></div>
         <div class="product-card-list" id="productList"></div>
+        <div class="pager" id="productPagerBottom"></div>
     </div>
 
     <!-- TAB 3: ĐĂNG KÝ NHÂN VIÊN -->
@@ -469,7 +498,94 @@ function switchTab(tabId, element) {
         previewText.style.display = 'block';
     });
 
-    function sendProductData(allowOverwrite = false, allowDuplicateName = false) {
+    // ===== ĐƠN VỊ TÍNH + NÚT CẬP NHẬT THÔNG TIN =====
+    const inputDonVi = document.getElementById('donViTinh');
+    const inputTenSP = document.getElementById('tenSP');
+    const COLOR_NAME = 'rgb(230, 0, 0)';    // tên sản phẩm: đỏ
+    const COLOR_PRICE = 'rgb(0, 102, 204)';   // giá / đơn vị: xanh dương
+
+    function escHtml(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatMoney(raw) {
+        const digits = String(raw ?? '').replace(/[^\d]/g, '');
+        return digits ? Number(digits).toLocaleString('vi-VN') : '';
+    }
+
+    // Lấy đơn vị từ dòng "Giá: 30.000đ / cái" trong mô tả (cho sản phẩm cũ chưa có cột đơn vị)
+    function unitFromDescription(html) {
+        const box = document.createElement('div');
+        box.innerHTML = html || '';
+        const line = Array.from(box.children).map(b => b.textContent.trim()).find(t => /^Giá\s*:/i.test(t));
+        const m = line && line.match(/\/\s*(.+)$/);
+        return m ? m[1].trim() : '';
+    }
+
+    function getUnitOf(item) {
+        return String(item.donViTinh || '').trim() || unitFromDescription(item.thongTin);
+    }
+
+    function formatPriceWithUnit(item) {
+        if (!item.giaSP) return 'Chưa có giá';
+        const unit = getUnitOf(item);
+        return Number(item.giaSP).toLocaleString('vi-VN') + ' đ' + (unit ? ' / ' + unit : '');
+    }
+
+    // Nút "Cập nhật thông tin": tạo lại các dòng tự động (tên, giá / đơn vị),
+    // GIỮ NGUYÊN phần bạn đã tự gõ ở giữa. Sau đó vẫn sửa tay thoải mái trong khung.
+    function fillProductInfo() {
+        const name = inputTenSP.value.trim().toLocaleUpperCase('vi-VN');
+        const price = formatMoney(inputGiaSP.value);
+        const unit = inputDonVi.value.trim();
+
+        // Tách phần ghi thêm cũ (bỏ dòng tên, dòng giá, dòng link do lần cập nhật trước tạo ra)
+        const box = document.createElement('div');
+        box.innerHTML = quill.getText().trim() === '' ? '' : quill.root.innerHTML;
+        const text = el => el.textContent.trim();
+        let blocks = Array.from(box.children);
+
+        if (blocks[0] && (blocks[0].querySelector('[style*="color"]') || text(blocks[0]).toLowerCase() === name.toLowerCase()) && text(blocks[0]) !== '') {
+            blocks[0].remove();
+            blocks.shift();
+            if (blocks[0] && text(blocks[0]) === '') { blocks[0].remove(); blocks.shift(); }
+        }
+        const priceEl = blocks.find(b => /^Giá\s*:/i.test(text(b)));
+        if (priceEl) priceEl.remove();
+        const extraHtml = box.innerHTML;
+
+        let html = '<p><strong><span style="color: ' + COLOR_NAME + ';">' + escHtml(name) + '</span></strong></p>';
+        html += '<p><strong><span style="color: ' + COLOR_PRICE + ';">Giá: ' + (price ? price + 'đ' : '') + (unit ? ' / ' + escHtml(unit) : '') + '</span></strong></p>';
+        html += '<p><br></p>';
+        html += extraHtml;
+
+        quill.root.innerHTML = html;
+        quill.update('user');
+    }
+
+    function setEditUI(isEditing) {
+        const banner = document.getElementById('editModeBanner');
+        banner.className = isEditing ? 'editing' : '';
+        banner.innerText = isEditing
+            ? '✏️ Đang SỬA sản phẩm mã: ' + editingProductCode
+            : '➕ Đang ở chế độ THÊM MỚI sản phẩm';
+        document.getElementById('btnAddNew').style.display = isEditing ? 'block' : 'none';
+    }
+
+    // Đang sửa nhưng muốn lưu thành sản phẩm MỚI (phải dùng Mã SP khác)
+    function addAsNewProduct() {
+        const form = document.getElementById('productForm');
+        if (!form.reportValidity()) return;
+        const code = document.getElementById('maSP').value.trim();
+        if (code === editingProductCode) {
+            alert('Muốn thêm mới, hãy đổi Mã SP khác mã đang sửa (' + editingProductCode + ').\nNếu chỉ muốn cập nhật sản phẩm này, bấm "Cập Nhật Sản Phẩm".');
+            document.getElementById('maSP').focus();
+            return;
+        }
+        sendProductData(false, false, true);
+    }
+
+    function sendProductData(allowOverwrite = false, allowDuplicateName = false, forceNew = false) {
         const btnSave = document.getElementById('btnSave');
         const msg = document.getElementById('msg');
         btnSave.disabled = true;
@@ -481,17 +597,26 @@ function switchTab(tabId, element) {
         const rawGiaSP = inputGiaSP.value.replace(/\./g, '');
         let inputMaSP = document.getElementById('maSP').value.trim();
 
+        // Đang sửa mà đổi Mã SP => sau khi lưu mã mới phải xóa mã cũ (nếu không sẽ bị nhân đôi)
+        // forceNew = nút "Thêm mới": luôn thêm bản ghi mới, không ghi đè, không xóa mã cũ
+        const isEditingNow = editingProduct && !forceNew;
+        const oldMaSP = editingProductCode;
+        const isRename = isEditingNow && oldMaSP !== '' && oldMaSP !== inputMaSP;
+
         const payload = {
             action: 'add',
             maSP: inputMaSP,
             tenSP: document.getElementById('tenSP').value,
             giaSP: rawGiaSP,
+            donViTinh: inputDonVi.value.trim(),
             soLuong: document.getElementById('soLuong').value, // <--- Bổ sung dòng này để gửi số lượng lên server
             diem: document.getElementById('diem').value,
             anh: inputAnh.value,
             thongTin: quill.root.innerHTML,
-            allowOverwrite: allowOverwrite || editingProduct,
-            allowDuplicateName: allowDuplicateName
+            // Khi đổi mã: không tự ghi đè, để server báo nếu mã mới đã tồn tại
+            allowOverwrite: isRename ? allowOverwrite : (allowOverwrite || isEditingNow),
+            allowDuplicateName: isRename ? true : allowDuplicateName,
+            oldMaSP: isEditingNow ? oldMaSP : ''
         };
 
         fetch(scriptURL, {
@@ -500,12 +625,23 @@ function switchTab(tabId, element) {
             body: JSON.stringify(payload)
         })
         .then(res => res.json())
-        .then(res => {
+        .then(async res => {
+            if (res.result === 'success' && isRename) {
+                // Xóa bản ghi mang mã cũ
+                const delRes = await fetch(scriptURL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'delete', maSP: oldMaSP })
+                }).then(r => r.json());
+                if (delRes.result !== 'success') {
+                    res = { result: 'error', message: 'Đã lưu mã mới "' + inputMaSP + '" nhưng chưa xóa được mã cũ "' + oldMaSP + '": ' + (delRes.message || '') };
+                }
+            }
             if (res.result === 'duplicate_code') {
                 btnSave.disabled = false;
                 btnSave.innerText = 'Lưu Sản Phẩm';
                 if (confirm(res.message + "\n\nBạn có muốn THAY THẾ (ghi đè) thông tin sản phẩm này không?")) {
-                    sendProductData(true, allowDuplicateName);
+                    sendProductData(true, allowDuplicateName, forceNew);
                 } else {
                     msg.innerText = '❌ Đã hủy thao tác lưu do trùng Mã SP.';
                 }
@@ -513,7 +649,7 @@ function switchTab(tabId, element) {
                 btnSave.disabled = false;
                 btnSave.innerText = 'Lưu Sản Phẩm';
                 if (confirm(res.message + "\n\nBạn có chắc chắn vẫn muốn THÊM sản phẩm trùng tên này không?")) {
-                    sendProductData(allowOverwrite, true);
+                    sendProductData(allowOverwrite, true, forceNew);
                 } else {
                     msg.innerText = '❌ Đã hủy thao tác do trùng Tên SP.';
                 }
@@ -529,6 +665,8 @@ function switchTab(tabId, element) {
                 document.getElementById('btnCancelEdit').style.display = 'none';
                 document.getElementById('btnDeleteProduct').style.display = 'none';
                 updateImagePreview();
+                setEditUI(false);
+                loadProducts(true); // tải lại, giữ nguyên trang đang xem
             } else {
                 msg.style.backgroundColor = '#f8d7da';
                 msg.style.color = '#721c24';
@@ -551,12 +689,17 @@ function switchTab(tabId, element) {
         sendProductData(false, false);
     });
 
-    function loadProducts() {
+    const PAGE_SIZE = 20;
+    let currentPage = 1;
+
+    function loadProducts(keepPage = false) {
+        if (!keepPage) currentPage = 1;
         const query = document.getElementById('searchInput').value.trim();
         const productList = document.getElementById('productList');
         const viewStatus = document.getElementById('viewStatus');
 
         productList.innerHTML = '';
+        renderPager();
         viewStatus.style.color = '#2980b9';
         viewStatus.innerText = 'Đang tải dữ liệu ...';
 
@@ -569,40 +712,15 @@ function switchTab(tabId, element) {
         .then(res => {
             if (res.result === 'success') {
                 cachedProducts = res.data;
+                // Sắp xếp Mã SP từ thấp đến cao (hiểu đúng số: SP2 < SP10)
+                cachedProducts.sort((a, b) => String(a.maSP ?? '').localeCompare(String(b.maSP ?? ''), 'vi', { numeric: true, sensitivity: 'base' }));
                 if (cachedProducts.length === 0) {
                     viewStatus.style.color = '#c0392b';
                     viewStatus.innerText = 'Không tìm thấy sản phẩm nào phù hợp!';
                     return;
                 }
 
-                viewStatus.style.color = '#27ae60';
-                viewStatus.innerText = `Tìm thấy ${cachedProducts.length} sản phẩm:`;
-
-                cachedProducts.forEach((item, index) => {
-    const formattedPrice = item.giaSP ? Number(item.giaSP).toLocaleString('vi-VN') + ' đ' : 'Chưa có giá';
-    const card = document.createElement('div');
-    card.className = 'product-card';
-    card.onclick = () => openModal(index);
-
-    // Thêm hiển thị số lượng còn lại
-    card.innerHTML = `
-        <div>
-            <div class="card-img-wrapper">
-                <img src="${item.anh}" alt="${item.tenSP}" onerror="this.onerror=null; this.src='${fallbackSVG}';">
-            </div>
-            <div><span class="code">Mã: ${item.maSP}</span></div>
-            <div class="title" title="${item.tenSP}">${item.tenSP}</div>
-            <div class="price">${formattedPrice}</div>
-            <div class="score" style="color: #27ae60; font-weight: bold; font-size: 14px;">📦 Còn lại: ${item.soLuongConLai}</div>
-            <div class="score">⭐ Điểm: ${item.diem}</div>
-        </div>
-        <div class="product-card-actions">
-            <button type="button" onclick="event.stopPropagation(); openModal(${index})">Xem Chi Tiết</button>
-            <button type="button" onclick="event.stopPropagation(); editProduct(${index})">Sửa</button>
-        </div>
-    `;
-    productList.appendChild(card);
-});
+                renderProductPage();
             } else {
                 viewStatus.style.color = '#c0392b';
                 viewStatus.innerText = 'Lỗi: ' + res.message;
@@ -612,6 +730,72 @@ function switchTab(tabId, element) {
             viewStatus.style.color = '#c0392b';
             viewStatus.innerText = 'Lỗi kết nối khi tải dữ liệu!';
         });
+    }
+
+    function renderProductPage() {
+        const productList = document.getElementById('productList');
+        const viewStatus = document.getElementById('viewStatus');
+        const total = cachedProducts.length;
+        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+        const start = (currentPage - 1) * PAGE_SIZE;
+
+        viewStatus.style.color = '#27ae60';
+        viewStatus.innerText = `Tìm thấy ${total} sản phẩm — Trang ${currentPage}/${totalPages}`;
+        productList.innerHTML = '';
+
+        cachedProducts.slice(start, start + PAGE_SIZE).forEach((item, i) => {
+            const index = start + i;
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            card.onclick = () => openModal(index);
+            card.innerHTML = `
+                <div>
+                    <div class="card-img-wrapper">
+                        <img loading="lazy" src="${item.anh}" alt="${escHtml(item.tenSP)}" onerror="this.onerror=null; this.src='${fallbackSVG}';">
+                    </div>
+                    <div><span class="code">Mã: ${item.maSP}</span></div>
+                    <div class="title" title="${escHtml(item.tenSP)}">${item.tenSP}</div>
+                    <div class="price">${formatPriceWithUnit(item)}</div>
+                    <div class="score" style="color: #27ae60; font-weight: bold; font-size: 14px;">📦 Còn lại: ${item.soLuongConLai}</div>
+                    <div class="score">⭐ Điểm: ${item.diem}</div>
+                </div>
+                <div class="product-card-actions">
+                    <button type="button" onclick="event.stopPropagation(); openModal(${index})">Xem Chi Tiết</button>
+                    <button type="button" onclick="event.stopPropagation(); editProduct(${index})">Sửa</button>
+                </div>
+            `;
+            productList.appendChild(card);
+        });
+        renderPager();
+    }
+
+    function goToPage(page) {
+        currentPage = page;
+        renderProductPage();
+        document.getElementById('viewStatus').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderPager() {
+        const pagers = [document.getElementById('productPagerTop'), document.getElementById('productPagerBottom')];
+        const totalPages = Math.ceil(cachedProducts.length / PAGE_SIZE);
+        let html = '';
+        if (totalPages > 1 && document.getElementById('productList').children.length > 0) {
+            const pages = [];
+            for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 2) pages.push(p);
+            }
+            html += `<button type="button" ${currentPage === 1 ? 'disabled' : ''} onclick="goToPage(${currentPage - 1})">« Trước</button>`;
+            let prev = 0;
+            pages.forEach(p => {
+                if (p - prev > 1) html += '<span>…</span>';
+                html += `<button type="button" class="${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">${p}</button>`;
+                prev = p;
+            });
+            html += `<button type="button" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToPage(${currentPage + 1})">Sau »</button>`;
+        }
+        pagers.forEach(el => { if (el) el.innerHTML = html; });
     }
 
     /* HÀM TẢI VÀ TÍNH TỔNG DỮ LIỆU BÁN HÀNG (TAB 4) */
@@ -723,7 +907,10 @@ function switchTab(tabId, element) {
         document.getElementById('diem').value = item.diem ?? '';
         inputAnh.value = item.anh || '';
         updateImagePreview();
+
+        inputDonVi.value = getUnitOf(item);
         quill.root.innerHTML = item.thongTin || '';
+        setEditUI(true);
 
         document.getElementById('btnSave').innerText = 'Cập Nhật Sản Phẩm';
         document.getElementById('btnCancelEdit').style.display = 'block';
@@ -744,6 +931,7 @@ function switchTab(tabId, element) {
         document.getElementById('productForm').reset();
         quill.setContents([]);
         updateImagePreview();
+        setEditUI(false);
         document.getElementById('btnSave').innerText = 'Lưu Sản Phẩm';
         document.getElementById('btnCancelEdit').style.display = 'none';
         document.getElementById('btnDeleteProduct').style.display = 'none';
@@ -778,7 +966,7 @@ function switchTab(tabId, element) {
             msg.style.backgroundColor = '#d4edda';
             msg.style.color = '#155724';
             msg.innerText = '✅ ' + (result.message || 'Đã xóa sản phẩm.');
-            loadProducts();
+            loadProducts(true);
         } catch (error) {
             msg.style.backgroundColor = '#f8d7da';
             msg.style.color = '#721c24';
@@ -855,7 +1043,7 @@ function switchTab(tabId, element) {
 
     document.getElementById('modalCode').innerText = 'Mã SP: ' + item.maSP;
     document.getElementById('modalTitle').innerText = item.tenSP;
-    document.getElementById('modalPrice').innerText = item.giaSP ? Number(item.giaSP).toLocaleString('vi-VN') + ' đ' : 'Chưa có giá';
+    document.getElementById('modalPrice').innerText = formatPriceWithUnit(item);
     
     // Bổ sung hiển thị số lượng còn lại trong modal (Bạn có thể thêm thẻ span tương ứng trong khung HTML Modal nếu muốn)
     document.getElementById('modalScore').innerHTML = `⭐ ${item.diem} &nbsp;|&nbsp; <span style="color:#27ae60; font-weight:bold;">📦 Số lượng còn lại: ${item.soLuongConLai}</span>`;
@@ -1210,6 +1398,32 @@ function checkAdminPassword() {
         loginMsg.innerText = 'Lỗi kết nối đến server!';
     });
 }
+    
+    // ===== Khoá cuộn trang nền khi đang mở cửa sổ (popup) =====
+    (function () {
+        function syncBodyScrollLock() {
+            const anyOpen = Array.from(document.querySelectorAll('.modal-overlay'))
+                .some(el => el.style.display === 'flex');
+            if (anyOpen) {
+                if (document.body.dataset.scrollLocked) return;
+                const gap = window.innerWidth - document.documentElement.clientWidth;
+                document.body.dataset.scrollLocked = '1';
+                document.body.dataset.prevOverflow = document.body.style.overflow || '';
+                document.body.dataset.prevPadRight = document.body.style.paddingRight || '';
+                document.body.style.overflow = 'hidden';
+                if (gap > 0) document.body.style.paddingRight = gap + 'px';
+            } else if (document.body.dataset.scrollLocked) {
+                document.body.style.overflow = document.body.dataset.prevOverflow;
+                document.body.style.paddingRight = document.body.dataset.prevPadRight;
+                delete document.body.dataset.scrollLocked;
+                delete document.body.dataset.prevOverflow;
+                delete document.body.dataset.prevPadRight;
+            }
+        }
+        const obs = new MutationObserver(syncBodyScrollLock);
+        document.querySelectorAll('.modal-overlay').forEach(el =>
+            obs.observe(el, { attributes: true, attributeFilter: ['style'] }));
+    })();
     </script>
 
 </body>
