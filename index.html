@@ -1306,6 +1306,48 @@
     }
 }
 
+
+        /* =========================
+           PHÂN TRANG + MŨI TÊN XEM SẢN PHẨM LIỀN KỀ
+        ========================= */
+        .pager { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 18px 0; }
+        .pager button { min-width: 40px; padding: 8px 12px; border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .pager button:hover:not(:disabled) { background: #eef2f5; }
+        .pager button.active { background: #0553a3; color: #fff; border-color: #0553a3; }
+        .pager button:disabled { opacity: .45; cursor: default; }
+        .pager span { color: #94a3b8; }
+
+        .modal-nav-btn {
+            display: none;
+            position: fixed;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 46px; height: 46px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255,255,255,0.92);
+            color: #2c3e50;
+            font-size: 30px; line-height: 1; font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+            z-index: 10001;
+            padding: 0 0 4px 0;
+        }
+        .modal-nav-btn:hover:not(:disabled) { background: #fff; color: #ff1800; }
+        .modal-nav-btn:disabled { opacity: .35; cursor: default; }
+        .modal-nav-prev { left: 14px; }
+        .modal-nav-next { right: 14px; }
+        #productModal[style*="flex"] .modal-nav-btn { display: block; }
+        .modal-position { color: #7f8c8d; font-size: 13px; margin-left: 8px; }
+        @media (max-width: 600px) {
+            .modal-nav-btn { width: 38px; height: 38px; font-size: 26px; background: rgba(255,255,255,0.8); }
+            .modal-nav-prev { left: 4px; }
+            .modal-nav-next { right: 4px; }
+        }
+    
+        /* Cuộn trong popup không kéo theo trang nền */
+        .modal-overlay { overscroll-behavior: contain; }
+        .modal-card { overscroll-behavior: contain; }
     </style>
 </head>
 <body>
@@ -1352,11 +1394,15 @@
     </div>
 
     <div id="viewStatus" style="text-align: center; font-weight: bold; margin-bottom: 12px; font-size: 14px;"></div>
+    <div class="pager" id="productPagerTop"></div>
     <div class="product-card-list" id="productList"></div>
+    <div class="pager" id="productPagerBottom"></div>
 </div>
 
 <!-- POPUP CHI TIẾT SẢN PHẨM -->
 <div class="modal-overlay" id="productModal" onclick="closeModal(event, 'productModal')">
+    <button type="button" class="modal-nav-btn modal-nav-prev" id="modalPrevBtn" title="Sản phẩm trước (←)" onclick="event.stopPropagation(); navigateModal(-1)">&#8249;</button>
+    <button type="button" class="modal-nav-btn modal-nav-next" id="modalNextBtn" title="Sản phẩm sau (→)" onclick="event.stopPropagation(); navigateModal(1)">&#8250;</button>
     <div class="modal-card" onclick="event.stopPropagation()">
         <button class="modal-close" onclick="closeModalDirect('productModal')">&times;</button>
         <div class="modal-header">
@@ -1364,7 +1410,7 @@
                 <img id="modalImg" src="" alt="Ảnh sản phẩm">
             </div>
             <div class="modal-info">
-                <span class="code" id="modalCode" style="font-size:12px; background:#eef2f5; padding:3px 8px; border-radius:4px;"></span>
+                <span class="code" id="modalCode" style="font-size:12px; background:#eef2f5; padding:3px 8px; border-radius:4px;"></span><span class="modal-position" id="modalPosition"></span>
                 <h3 id="modalTitle"></h3>
                 <p><strong>Giá bán:</strong> <span id="modalPrice" style="color:#e74c3c; font-weight:bold; font-size:18px;"></span></p>
 <p><strong>Còn lại:</strong> <span id="modalStock" style="font-weight:bold; font-size:16px;"></span></p> <!-- <-- Thêm dòng này -->
@@ -1586,6 +1632,34 @@
     let cart = [];
     let verifiedStaffCode = "";
 
+    // ===== GIÁ / ĐƠN VỊ (giống Admin) =====
+    const PAGE_SIZE = 20;
+    let currentPage = 1;
+    let currentModalIndex = -1;
+
+    function escHtml(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Lấy đơn vị từ dòng "Giá: 30.000đ / cái" trong mô tả (cho sản phẩm cũ chưa có cột đơn vị)
+    function unitFromDescription(html) {
+        const box = document.createElement('div');
+        box.innerHTML = html || '';
+        const line = Array.from(box.children).map(b => b.textContent.trim()).find(t => /^Giá\s*:/i.test(t));
+        const m = line && line.match(/\/\s*(.+)$/);
+        return m ? m[1].trim() : '';
+    }
+
+    function getUnitOf(item) {
+        return String(item.donViTinh || '').trim() || unitFromDescription(item.thongTin);
+    }
+
+    function formatPriceWithUnit(item) {
+        if (!item.giaSP) return 'Chưa có giá';
+        const unit = getUnitOf(item);
+        return Number(item.giaSP).toLocaleString('vi-VN') + ' đ' + (unit ? ' / ' + unit : '');
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
         loadProducts();
 
@@ -1618,6 +1692,7 @@
         const viewStatus = document.getElementById('viewStatus');
 
         productList.innerHTML = '';
+        renderPager();
         viewStatus.style.color = '#2980b9';
         viewStatus.innerText = `Đang tra cứu tổng điểm thưởng cho nhân viên mã: ${staffCode} ...`;
 
@@ -1642,12 +1717,14 @@
         });
     }
 
-    function loadProducts() {
+    function loadProducts(keepPage = false) {
+        if (!keepPage) currentPage = 1;
         const query = document.getElementById('searchInput').value.trim();
         const productList = document.getElementById('productList');
         const viewStatus = document.getElementById('viewStatus');
 
         productList.innerHTML = '';
+        renderPager();
         viewStatus.style.color = '#2980b9';
         viewStatus.innerText = 'Đang tải dữ liệu ...';
 
@@ -1674,38 +1751,7 @@
                     return;
                 }
 
-                viewStatus.style.color = '#27ae60';
-                viewStatus.innerText = `Tìm thấy ${cachedProducts.length} sản phẩm:`;
-
-                cachedProducts.forEach((item, index) => {
-    const formattedPrice = item.giaSP ? Number(item.giaSP).toLocaleString('vi-VN') + ' đ' : 'Chưa có giá';
-    const stockVal = item.soLuongConLai !== undefined ? item.soLuongConLai : (item.soLuong || 0);
-    const stockColor = stockVal > 0 ? '#27ae60' : '#e74c3c';
-    const stockText = stockVal > 0 ? `Còn lại: ${stockVal}` : 'Hết hàng';
-
-    const card = document.createElement('div');
-    card.className = 'product-card';
-
-    card.innerHTML = `
-        <div>
-            <div class="card-img-wrapper" onclick="openModal(${index})">
-                <img src="${item.anh}" alt="${item.tenSP}" onerror="this.onerror=null; this.src='${fallbackSVG}';">
-            </div>
-            <div><span class="code">Mã: ${item.maSP}</span></div>
-            <div class="title" onclick="openModal(${index})" title="${item.tenSP}">${item.tenSP}</div>
-            <div class="price">${formattedPrice}</div>
-            <div class="score">⭐ Điểm: ${item.diem || 0}</div>
-            <div class="stock" style="color: ${stockColor};">${stockText}</div>
-        </div>
-        <div class="card-buttons">
-            <button class="btn-view-detail" onclick="openModal(${index})">Chi Tiết</button>
-            <button class="btn-add-cart" ${stockVal <= 0 ? 'disabled' : ''} onclick="addToCartByObj(cachedProducts[${index}])">
-                ${stockVal > 0 ? '🛒 Mua' : 'Hết Hàng'}
-            </button>
-        </div>
-    `;
-    productList.appendChild(card);
-});
+                renderProductPage();
             } else {
                 viewStatus.style.color = '#c0392b';
                 viewStatus.innerText = 'Lỗi: ' + res.message;
@@ -1715,6 +1761,78 @@
             viewStatus.style.color = '#c0392b';
             viewStatus.innerText = 'Lỗi kết nối khi tải dữ liệu!';
         });
+    }
+
+
+    function renderProductPage() {
+        const productList = document.getElementById('productList');
+        const viewStatus = document.getElementById('viewStatus');
+        const total = cachedProducts.length;
+        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+        const start = (currentPage - 1) * PAGE_SIZE;
+
+        viewStatus.style.color = '#27ae60';
+        viewStatus.innerText = `Tìm thấy ${total} sản phẩm — Trang ${currentPage}/${totalPages}`;
+        productList.innerHTML = '';
+
+        cachedProducts.slice(start, start + PAGE_SIZE).forEach((item, i) => {
+            const index = start + i;
+            const stockVal = item.soLuongConLai !== undefined ? item.soLuongConLai : (item.soLuong || 0);
+            const stockColor = stockVal > 0 ? '#27ae60' : '#e74c3c';
+            const stockText = stockVal > 0 ? `Còn lại: ${stockVal}` : 'Hết hàng';
+
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            card.innerHTML = `
+                <div>
+                    <div class="card-img-wrapper" onclick="openModal(${index})">
+                        <img loading="lazy" src="${item.anh}" alt="${escHtml(item.tenSP)}" onerror="this.onerror=null; this.src='${fallbackSVG}';">
+                    </div>
+                    <div><span class="code">Mã: ${escHtml(item.maSP)}</span></div>
+                    <div class="title" onclick="openModal(${index})" title="${escHtml(item.tenSP)}">${escHtml(item.tenSP)}</div>
+                    <div class="price">${formatPriceWithUnit(item)}</div>
+                    <div class="score">⭐ Điểm: ${item.diem || 0}</div>
+                    <div class="stock" style="color: ${stockColor};">${stockText}</div>
+                </div>
+                <div class="card-buttons">
+                    <button class="btn-view-detail" onclick="openModal(${index})">Chi Tiết</button>
+                    <button class="btn-add-cart" ${stockVal <= 0 ? 'disabled' : ''} onclick="addToCartByObj(cachedProducts[${index}])">
+                        ${stockVal > 0 ? '🛒 Mua' : 'Hết Hàng'}
+                    </button>
+                </div>
+            `;
+            productList.appendChild(card);
+        });
+        renderPager();
+    }
+
+    function goToPage(page) {
+        currentPage = page;
+        renderProductPage();
+        document.getElementById('viewStatus').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderPager() {
+        const pagers = [document.getElementById('productPagerTop'), document.getElementById('productPagerBottom')];
+        const totalPages = Math.ceil(cachedProducts.length / PAGE_SIZE);
+        let html = '';
+        if (totalPages > 1 && document.getElementById('productList').children.length > 0) {
+            const pages = [];
+            for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 2) pages.push(p);
+            }
+            html += `<button type="button" ${currentPage === 1 ? 'disabled' : ''} onclick="goToPage(${currentPage - 1})">« Trước</button>`;
+            let prev = 0;
+            pages.forEach(p => {
+                if (p - prev > 1) html += '<span>…</span>';
+                html += `<button type="button" class="${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">${p}</button>`;
+                prev = p;
+            });
+            html += `<button type="button" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToPage(${currentPage + 1})">Sau »</button>`;
+        }
+        pagers.forEach(el => { if (el) el.innerHTML = html; });
     }
 
     function showCartDropdown() { 
@@ -1742,7 +1860,7 @@
             listContainer.innerHTML = '<div style="padding: 10px; text-align: center; color: #7f8c8d; font-size: 13px;">Không tìm thấy sản phẩm!</div>';
         } else {
             filtered.forEach(item => {
-                const priceStr = item.giaSP ? Number(item.giaSP).toLocaleString('vi-VN') + ' đ' : 'Chưa có giá';
+                const priceStr = formatPriceWithUnit(item);
                 const div = document.createElement('div');
                 div.className = 'cart-dropdown-item';
                 div.onclick = (e) => {
@@ -1791,6 +1909,7 @@
             maSP: product.maSP,
             tenSP: product.tenSP,
             giaSP: Number(product.giaSP) || 0,
+            donViTinh: getUnitOf(product),
             diem: Number(product.diem) || 0,
             anh: product.anh,
             quantity: 1
@@ -1841,7 +1960,7 @@
                 <td><img src="${item.anh}" onerror="this.onerror=null; this.src='${fallbackSVG}';" alt="${item.tenSP}"></td>
                 <td><strong>${item.maSP}</strong></td>
                 <td style="text-align:left;">${item.tenSP}</td>
-                <td>${item.giaSP.toLocaleString('vi-VN')} đ</td>
+                <td>${item.giaSP.toLocaleString('vi-VN')} đ${item.donViTinh ? ' / ' + escHtml(item.donViTinh) : ''}</td>
                 <td><input type="number" class="qty-input" min="1" value="${item.quantity}" onchange="updateQuantity(${index}, this.value)"></td>
                 <td style="color:#f39c12; font-weight:bold;">${itemScoreTotal}</td>
                 <td style="color:#e74c3c; font-weight:bold;">${itemTotal.toLocaleString('vi-VN')} đ</td>
@@ -2089,12 +2208,18 @@ const isTransfer = (paymentVal === 'transfer');
     function openModal(index) {
         const item = cachedProducts[index];
         if (!item) return;
+        currentModalIndex = index;
+        document.getElementById('modalPosition').innerText = `${index + 1}/${cachedProducts.length}`;
+        document.getElementById('modalPrevBtn').disabled = index <= 0;
+        document.getElementById('modalNextBtn').disabled = index >= cachedProducts.length - 1;
+        const mc = document.querySelector('#productModal .modal-card');
+        if (mc) mc.scrollTop = 0;
 
         const stockVal = item.soLuongConLai !== undefined ? item.soLuongConLai : (item.soLuong || 0);
 
 document.getElementById('modalCode').innerText = 'Mã SP: ' + item.maSP;
 document.getElementById('modalTitle').innerText = item.tenSP;
-document.getElementById('modalPrice').innerText = item.giaSP ? Number(item.giaSP).toLocaleString('vi-VN') + ' đ' : 'Chưa có giá';
+document.getElementById('modalPrice').innerText = formatPriceWithUnit(item);
 
 const stockEl = document.getElementById('modalStock');
 stockEl.innerText = stockVal > 0 ? stockVal : 'Hết hàng (0)';
@@ -2132,13 +2257,42 @@ if (stockVal <= 0) {
 
     function closeModal(event, modalId) {
         if (event.target.classList.contains('modal-overlay')) {
-            document.getElementById(modalId).style.display = 'none';
+            closeModalDirect(modalId);
         }
     }
 
     function closeModalDirect(modalId) {
         document.getElementById(modalId).style.display = 'none';
+        if (modalId === 'productModal') syncPageToModal();
     }
+
+    // Xem sản phẩm liền kề (qua lại, kể cả khi sang trang khác)
+    function navigateModal(step) {
+        const next = currentModalIndex + step;
+        if (next < 0 || next >= cachedProducts.length) return;
+        openModal(next);
+    }
+
+    // Đóng chi tiết: đưa danh sách về đúng trang của sản phẩm đang xem
+    function syncPageToModal() {
+        if (currentModalIndex < 0) return;
+        const page = Math.floor(currentModalIndex / PAGE_SIZE) + 1;
+        currentModalIndex = -1;
+        if (page !== currentPage) {
+            currentPage = page;
+            renderProductPage();
+        }
+    }
+
+    document.addEventListener('keydown', function (e) {
+        const modal = document.getElementById('productModal');
+        if (!modal || modal.style.display !== 'flex') return;
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+        if (e.key === 'ArrowLeft') navigateModal(-1);
+        else if (e.key === 'ArrowRight') navigateModal(1);
+        else if (e.key === 'Escape') closeModalDirect('productModal');
+    });
 	
 	
 // =========================================
@@ -2514,7 +2668,33 @@ document.addEventListener('DOMContentLoaded', function() {
     updateAllClearButtons();
 });
 
-</script>
+
+    // ===== Khoá cuộn trang nền khi đang mở cửa sổ (popup) =====
+    (function () {
+        function syncBodyScrollLock() {
+            const anyOpen = Array.from(document.querySelectorAll('.modal-overlay'))
+                .some(el => el.style.display === 'flex');
+            if (anyOpen) {
+                if (document.body.dataset.scrollLocked) return;
+                const gap = window.innerWidth - document.documentElement.clientWidth;
+                document.body.dataset.scrollLocked = '1';
+                document.body.dataset.prevOverflow = document.body.style.overflow || '';
+                document.body.dataset.prevPadRight = document.body.style.paddingRight || '';
+                document.body.style.overflow = 'hidden';
+                if (gap > 0) document.body.style.paddingRight = gap + 'px';
+            } else if (document.body.dataset.scrollLocked) {
+                document.body.style.overflow = document.body.dataset.prevOverflow;
+                document.body.style.paddingRight = document.body.dataset.prevPadRight;
+                delete document.body.dataset.scrollLocked;
+                delete document.body.dataset.prevOverflow;
+                delete document.body.dataset.prevPadRight;
+            }
+        }
+        const obs = new MutationObserver(syncBodyScrollLock);
+        document.querySelectorAll('.modal-overlay').forEach(el =>
+            obs.observe(el, { attributes: true, attributeFilter: ['style'] }));
+    })();
+    </script>
 
 </body>
 </html>
