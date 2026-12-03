@@ -167,6 +167,24 @@ table.sales-table td:nth-last-child(-n+4) {
         /* Cuộn trong popup không kéo theo trang nền */
         .modal-overlay { overscroll-behavior: contain; }
         .modal-card { overscroll-behavior: contain; }
+
+        /* NÚT (?) VÀ POPUP HƯỚNG DẪN MÃ SP */
+        .help-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 6px; padding: 0; border: 2px solid #3498db; border-radius: 50%; background: #fff; color: #3498db; font-size: 13px; font-weight: bold; line-height: 1; cursor: pointer; vertical-align: middle; transition: 0.2s; }
+        .help-btn:hover { background: #3498db; color: #fff; }
+        .code-help p { margin: 8px 0; line-height: 1.5; font-size: 15px; color: #333; }
+        .code-help h4 { margin: 18px 0 8px; color: #2c3e50; font-size: 16px; border-bottom: 2px solid #3498db; display: inline-block; padding-bottom: 3px; }
+        .code-help .code-box { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin: 10px 0 4px; font-family: Consolas, monospace; font-size: 20px; font-weight: bold; }
+        .code-help .seg { padding: 6px 10px; border-radius: 6px; text-align: center; }
+        .code-help .seg small { display: block; font-size: 11px; font-weight: 600; font-family: 'Segoe UI', Arial, sans-serif; margin-top: 2px; }
+        .code-help .seg-p { background: #fde8e6; color: #c0392b; }
+        .code-help .seg-x { background: #e8f1fd; color: #1f6fc0; }
+        .code-help .seg-y { background: #e6f7ec; color: #1e8449; }
+        .code-help .seg-z { background: #fff4de; color: #b9770e; }
+        .code-help table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+        .code-help th, .code-help td { border: 1px solid #e0e0e0; padding: 7px 9px; text-align: center; }
+        .code-help th { background: #f8f9fa; }
+        .code-help td.l { text-align: left; }
+        .code-help .note { background: #fffbea; border: 1px solid #f5e1a4; border-radius: 6px; padding: 8px 12px; font-size: 14px; }
     </style>
 </head>
 <body>
@@ -199,7 +217,7 @@ table.sales-table td:nth-last-child(-n+4) {
         <div id="editModeBanner">➕ Đang ở chế độ THÊM MỚI sản phẩm</div>
         <form id="productForm">
             <div class="form-group">
-                <label for="maSP">Mã SP</label>
+                <label for="maSP">Mã SP <button type="button" class="help-btn" onclick="openCodeHelp()" title="Xem hướng dẫn cách đặt mã SP" aria-label="Hướng dẫn mã SP">?</button></label>
                 <input type="text" id="maSP" required placeholder="Nhập Mã SP (Ví dụ: 0001)">
             </div>
             <div class="form-group">
@@ -355,6 +373,61 @@ table.sales-table td:nth-last-child(-n+4) {
             </table>
         </div>
     </div>
+
+<!-- POPUP HƯỚNG DẪN MÃ SP -->
+<div class="modal-overlay" id="codeHelpModal" onclick="if(event.target===this) closeCodeHelp()">
+    <div class="modal-card code-help" style="max-width: 760px;" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="closeCodeHelp()">&times;</button>
+        <h3 style="margin-top:0; color:#2c3e50; border-bottom:2px solid #3498db; padding-bottom:10px;">❓ Hướng dẫn đặt Mã SP</h3>
+
+        <h4>1. Cấu trúc mã</h4>
+        <p>Mã SP gồm 4 phần ghép liền nhau, không có dấu cách hay ký tự đặc biệt:</p>
+        <div class="code-box">
+            <span class="seg seg-p">AB<small>Biến thứ tự</small></span>
+            <span class="seg seg-x">203<small>XXX</small></span>
+            <span class="seg seg-y">026<small>YYY</small></span>
+            <span class="seg seg-z">25<small>ZZ</small></span>
+        </div>
+        <table>
+            <tr><th>Phần</th><th>Ý nghĩa</th><th>Quy tắc</th></tr>
+            <tr><td><b>Biến thứ tự</b></td><td class="l">Ký hiệu chữ đặt ở đầu mã để xếp thứ tự bán</td><td class="l">Không bắt buộc. Có thể không có, 1 chữ (A) hay nhiều chữ (AB, ABC...)</td></tr>
+            <tr><td><b>XXX</b></td><td class="l">Mã sản phẩm</td><td class="l">3 chữ số. Các mã cùng XXX sẽ được gom vào 1 ô hiển thị</td></tr>
+            <tr><td><b>YYY</b></td><td class="l">Giá gốc</td><td class="l">Các chữ số nằm giữa XXX và ZZ</td></tr>
+            <tr><td><b>ZZ</b></td><td class="l">Năm</td><td class="l">2 chữ số cuối của năm (2025 → 25, 2026 → 26)</td></tr>
+        </table>
+
+        <h4>2. Ví dụ tách mã</h4>
+        <table>
+            <tr><th>Mã SP</th><th>Biến thứ tự</th><th>XXX</th><th>YYY</th><th>ZZ</th></tr>
+            <tr><td><b>20302625</b></td><td>(không có)</td><td>203</td><td>026</td><td>25</td></tr>
+            <tr><td><b>A20302625</b></td><td>A</td><td>203</td><td>026</td><td>25</td></tr>
+            <tr><td><b>AB20303026</b></td><td>AB</td><td>203</td><td>030</td><td>26</td></tr>
+            <tr><td><b>ABC20302625</b></td><td>ABC</td><td>203</td><td>026</td><td>25</td></tr>
+        </table>
+
+        <h4>3. Cách sắp xếp khi bán</h4>
+        <p>Các mã có <b>cùng XXX</b> được gom vào <b>1 ô duy nhất</b> trên trang bán hàng. Ô này luôn hiện mã đang đến lượt bán, theo thứ tự ưu tiên: <b>Biến thứ tự</b> trước (không có → A → AB → ABC...), rồi đến <b>ZZ</b> (năm nhỏ trước). Mã nào bán hết thì ô tự chuyển sang mã kế tiếp.</p>
+        <p>Ví dụ các mã cùng XXX = 203:</p>
+        <table>
+            <tr><th>Thứ tự bán</th><th>Mã SP</th><th>Biến thứ tự</th><th>ZZ</th></tr>
+            <tr><td>1</td><td><b>20302625</b></td><td>(không có)</td><td>25</td></tr>
+            <tr><td>2</td><td><b>20303026</b></td><td>(không có)</td><td>26</td></tr>
+            <tr><td>3</td><td><b>A20302625</b></td><td>A</td><td>25</td></tr>
+            <tr><td>4</td><td><b>AB20302625</b></td><td>AB</td><td>25</td></tr>
+            <tr><td>5</td><td><b>AB20303026</b></td><td>AB</td><td>26</td></tr>
+        </table>
+        <p class="note">Mã 1 hết hàng thì hiện mã 2, mã 2 hết thì hiện mã 3... Khi cả 5 mã đều hết, ô hiển thị mã cuối cùng (<b>AB20303026</b>) với trạng thái <b>Hết hàng</b>.</p>
+
+        <h4>4. Lưu ý</h4>
+        <p>• Biến thứ tự chỉ dùng <b>chữ cái</b> (A–Z), viết liền sát XXX.<br>
+        • Mã không đúng cấu trúc (ví dụ <b>0001</b>) vẫn lưu được, nhưng sẽ hiển thị riêng 1 ô, không gom nhóm.<br>
+        • Muốn một mã bán <b>sau</b> mã khác trong cùng XXX, hãy thêm chữ vào đầu mã (A, AB, ABC...) hoặc dùng năm ZZ lớn hơn.</p>
+
+        <div style="text-align:right; margin-top:14px;">
+            <button type="button" onclick="closeCodeHelp()" style="padding:9px 22px; background:#3498db; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">Đã hiểu</button>
+        </div>
+    </div>
+</div>
 
 <!-- POPUP XEM CHI TIẾT SẢN PHẨM -->
 <div class="modal-overlay" id="productModal" onclick="closeModal(event)">
@@ -1060,6 +1133,20 @@ function switchTab(tabId, element) {
 
     document.getElementById('productModal').style.display = 'flex';
 }
+
+    function openCodeHelp() {
+        const m = document.getElementById('codeHelpModal');
+        m.style.display = 'flex';
+        const card = m.querySelector('.modal-card');
+        if (card) card.scrollTop = 0;
+    }
+    function closeCodeHelp() {
+        document.getElementById('codeHelpModal').style.display = 'none';
+    }
+    document.addEventListener('keydown', function (e) {
+        const m = document.getElementById('codeHelpModal');
+        if (e.key === 'Escape' && m && m.style.display === 'flex') closeCodeHelp();
+    });
 
     function closeModal(event) {
         if (event.target.classList.contains('modal-overlay')) {
