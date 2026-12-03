@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THIÊN AN - Lịch sử bán hàng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --red: #ff1800;
+        --red-soft: #fff1ef;
+        --ink: #1e2533;
+        --muted: #6b7686;
+        --line: #e4e8ee;
+        --bg: #eef2f5;
+        --paper: #ffffff;
+        --zebra: #f8fafc;
+        --blue: #007fff;
+        --green: #1e9e57;
+        --amber: #b7791f;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+        margin: 0;
+        padding: 20px 10px 40px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif;
+        font-size: 15px;
+        display: flex;
+        justify-content: center;
+    }
+    .wrap { width: 100%; max-width: 1360px; }
+    .hidden { display: none !important; }
+
+    /* ===== ĐĂNG NHẬP ===== */
+    #loginOverlay {
+        position: fixed; inset: 0; z-index: 99999;
+        background: rgba(20, 26, 40, .78);
+        display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .login-card {
+        background: #fff; width: 100%; max-width: 380px; border-radius: 14px;
+        overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.35);
+    }
+    .login-head { background: var(--red); color: #fff; padding: 20px 24px; }
+    .login-head h2 { margin: 0; font-size: 22px; font-weight: 800; }
+    .login-head p { margin: 4px 0 0; font-size: 14px; opacity: .92; }
+    .login-body { padding: 22px 24px 24px; }
+    .login-body label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .login-body input {
+        width: 100%; height: 46px; border: 1px solid #cfd6df; border-radius: 8px; padding: 0 14px;
+        font: inherit; font-size: 16px;
+    }
+    .login-body input:focus { border-color: var(--red); outline: 3px solid rgba(255,24,0,.15); }
+    .login-body button {
+        width: 100%; height: 46px; margin-top: 14px; border: 0; border-radius: 8px; background: var(--ink);
+        color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer;
+    }
+    .login-body button:hover:not(:disabled) { background: #000; }
+    .login-body button:disabled { opacity: .6; cursor: default; }
+    #loginMsg { min-height: 20px; margin-top: 10px; font-size: 14px; font-weight: 600; }
+
+    /* ===== TIÊU ĐỀ ===== */
+    .banner {
+        background: var(--red); color: #fff; border-radius: 12px 12px 0 0;
+        padding: 22px 28px; display: flex; align-items: flex-end; justify-content: space-between;
+        gap: 16px; flex-wrap: wrap;
+    }
+    .banner h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: .5px; line-height: 1.1; }
+    .banner p { margin: 6px 0 0; font-size: 14px; font-weight: 500; opacity: .92; }
+    .btn-refresh {
+        background: #fff; color: var(--red); border: 0; border-radius: 8px; height: 42px; padding: 0 18px;
+        font: inherit; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+        transition: background .15s, color .15s;
+    }
+    .btn-refresh:hover:not(:disabled) { background: var(--ink); color: #fff; }
+    .btn-refresh:disabled { opacity: .85; cursor: default; }
+    .btn-refresh svg { width: 18px; height: 18px; }
+    .btn-refresh.loading svg { animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn-refresh:focus-visible, .chip:focus-visible, th button:focus-visible, .pager button:focus-visible,
+    input:focus-visible, select:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+    /* ===== TỔNG HỢP ===== */
+    .totals { background: var(--ink); color: #fff; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .totals > div { padding: 16px 24px; border-left: 1px solid rgba(255,255,255,.14); min-width: 0; }
+    .totals > div:first-child { border-left: 0; }
+    .totals .lbl { font-size: 13px; color: #aab4c3; font-weight: 500; }
+    .totals .val { font-size: 22px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .totals .val.hl { color: #ffd9d4; }
+    .totals .val.profit { color: #7ee2a8; }
+    .totals .val small { font-size: 13px; font-weight: 600; margin-left: 3px; opacity: .8; }
+
+    /* ===== BỘ LỌC ===== */
+    .panel { background: var(--paper); border-radius: 0 0 12px 12px; box-shadow: 0 6px 20px rgba(20,30,50,.08); overflow: hidden; }
+    .filters { padding: 18px 28px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; border-bottom: 1px solid var(--line); }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+    .field input, .field select {
+        height: 42px; border: 1px solid #cfd6df; border-radius: 8px; padding: 0 12px;
+        font: inherit; color: var(--ink); background: #fff; min-width: 0;
+    }
+    .field input:focus, .field select:focus { border-color: var(--red); }
+    .field.grow { flex: 1 1 200px; }
+    .clear-wrap { position: relative; }
+    .clear-wrap input { width: 100%; padding-right: 40px; }
+    .clear-btn {
+        position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+        width: 28px; height: 28px; border: 0; border-radius: 50%;
+        background: #edf0f3; color: #64748b; font-size: 18px; line-height: 1; cursor: pointer; display: none;
+    }
+    .clear-btn.show { display: block; }
+    .clear-btn:hover { background: var(--red); color: #fff; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+    .chip {
+        border: 1px solid #cfd6df; background: #fff; color: var(--ink); border-radius: 999px;
+        padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+        transition: background .15s, color .15s, border-color .15s;
+    }
+    .chip:hover { border-color: var(--red); color: var(--red); }
+    .chip.active { background: var(--red); border-color: var(--red); color: #fff; }
+
+    /* ===== BẢNG ===== */
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+        background: #f3f5f8; color: var(--ink); font-size: 13px; font-weight: 700; text-align: left;
+        white-space: nowrap; border-bottom: 2px solid var(--red); padding: 0;
+    }
+    thead th button {
+        all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+        padding: 14px 12px; display: flex; align-items: center; gap: 6px;
+    }
+    thead th.num button { justify-content: flex-end; }
+    thead th button:hover { background: #e8ecf1; }
+    thead th .arrow { font-size: 11px; color: #b4bcc8; }
+    thead th.sorted .arrow { color: var(--red); }
+    tbody td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    tbody tr:nth-child(even) { background: var(--zebra); }
+    tbody tr:hover { background: var(--red-soft); }
+    td.num, th.num { text-align: right; }
+    td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .date-main { font-weight: 600; white-space: nowrap; }
+    .code {
+        display: inline-block; background: #eef2f5; border-radius: 6px; padding: 3px 9px;
+        font-size: 13px; font-weight: 700; letter-spacing: .3px; white-space: nowrap;
+    }
+    .code.emp { background: #e8f0ff; color: #1f4fb5; }
+    .name { font-weight: 600; min-width: 170px; }
+    .qty { display: inline-block; min-width: 34px; text-align: center; border-radius: 6px; background: #e8f6ee; color: var(--green); font-weight: 700; padding: 3px 8px; }
+    .money { font-weight: 700; }
+    td.total { color: var(--red); font-weight: 800; }
+    td.cost { font-weight: 700; color: #475569; }
+    td.profit { font-weight: 800; color: var(--green); }
+    td.profit.neg { color: var(--red); }
+    .zero { color: #b4bcc8; font-weight: 500; }
+    tfoot td { background: var(--ink); color: #fff; padding: 15px 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    tfoot td.num { text-align: right; white-space: nowrap; }
+    tfoot .hl { color: #ffd9d4; font-size: 16px; }
+    tfoot .profit { color: #7ee2a8; font-size: 16px; }
+
+    /* ===== TRẠNG THÁI ===== */
+    .state { padding: 56px 20px; text-align: center; color: var(--muted); }
+    .state .icon { font-size: 42px; margin-bottom: 8px; }
+    .state h3 { margin: 0 0 6px; color: var(--ink); font-size: 18px; }
+    .state p { margin: 4px auto; max-width: 520px; line-height: 1.5; }
+    .state.error h3 { color: var(--red); }
+    .skeleton { padding: 8px 28px 24px; }
+    .skeleton div {
+        height: 46px; margin-top: 10px; border-radius: 8px;
+        background: linear-gradient(90deg, #eef1f5 25%, #f8fafc 50%, #eef1f5 75%);
+        background-size: 200% 100%; animation: shimmer 1.3s infinite;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    /* ===== PHÂN TRANG ===== */
+    .pager-bar {
+        display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+        padding: 14px 28px; border-top: 1px solid var(--line); background: #fff;
+    }
+    .pager-bar .info { font-size: 13px; color: var(--muted); }
+    .pager { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .pager button {
+        min-width: 38px; height: 38px; padding: 0 12px; border: 1px solid #cfd6df; background: #fff;
+        border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer;
+    }
+    .pager button:hover:not(:disabled) { background: #eef2f5; }
+    .pager button.active { background: var(--red); border-color: var(--red); color: #fff; }
+    .pager button:disabled { opacity: .4; cursor: default; }
+    .pager span { color: #9aa4b2; }
+
+    /* ===== ĐIỆN THOẠI: mỗi dòng thành một thẻ ===== */
+    @media (max-width: 760px) {
+        body { padding: 0 0 30px; }
+        .banner { border-radius: 0; padding: 18px 16px; }
+        .banner h1 { font-size: 22px; }
+        .totals { grid-template-columns: 1fr; }
+        .totals > div { padding: 12px 16px; border-left: 0 !important; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+        .totals > div + div { border-top: 1px solid rgba(255,255,255,.14); }
+        .totals .val { font-size: 20px; margin-top: 0; }
+        .panel { border-radius: 0; }
+        .filters { padding: 14px 16px; }
+        .field { flex: 1 1 140px; }
+        .pager-bar { padding: 12px 16px; justify-content: center; }
+        table, tbody, tr, td, tfoot { display: block; width: 100%; }
+        thead { display: none; }
+        tbody tr { padding: 12px 16px; border-bottom: 8px solid var(--bg); background: #fff !important; }
+        tbody td, tfoot td { display: flex; justify-content: space-between; gap: 14px; text-align: right; }
+        tbody td { border: 0; padding: 5px 0; }
+        tbody td::before, tfoot td[data-label]::before { content: attr(data-label); font-size: 13px; font-weight: 600; color: var(--muted); text-align: left; flex-shrink: 0; }
+        tfoot td[data-label]::before { color: #aab4c3; }
+        tbody td.name { min-width: 0; }
+        tfoot td { padding: 8px 16px; }
+        tfoot td.empty { display: block; font-size: 14px; padding-bottom: 2px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .btn-refresh.loading svg, .skeleton div { animation: none; }
+    }
+</style>
+</head>
+<body>
+
+<!-- ĐĂNG NHẬP (dùng chung mật khẩu với trang Admin) -->
+<div id="loginOverlay">
+    <div class="login-card">
+        <div class="login-head">
+            <h2>THIÊN AN</h2>
+            <p>Đăng nhập để xem lịch sử bán hàng</p>
+        </div>
+        <form class="login-body" id="loginForm" autocomplete="off">
+            <label for="loginPassword">Mật khẩu truy cập</label>
+            <input type="password" id="loginPassword" required placeholder="Nhập mật khẩu...">
+            <button type="submit" id="btnLogin">Xác nhận</button>
+            <div id="loginMsg" role="status"></div>
+        </form>
+    </div>
+</div>
+
+<div class="wrap hidden" id="app">
+
+    <header class="banner">
+        <div>
+            <h1>THIÊN AN</h1>
+            <p>Lịch sử bán hàng</p>
+        </div>
+        <button class="btn-refresh" id="btnRefresh" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+            Cập nhật dữ liệu
+        </button>
+    </header>
+
+    <section class="totals" aria-label="Tổng hợp theo bộ lọc">
+        <div><div class="lbl">Thành tiền</div><div class="val hl" id="sumTotal">0<small>đ</small></div></div>
+        <div><div class="lbl">Tiền gốc</div><div class="val" id="sumCost">0<small>đ</small></div></div>
+        <div><div class="lbl">Tiền lời</div><div class="val profit" id="sumProfit">0<small>đ</small></div></div>
+    </section>
+
+    <main class="panel">
+        <div class="filters">
+            <div class="field grow">
+                <label for="fProduct">Mã hoặc tên sản phẩm</label>
+                <div class="clear-wrap">
+                    <input type="text" id="fProduct" placeholder="Ví dụ: 20302625, áo thun..." autocomplete="off">
+                    <button type="button" class="clear-btn" data-clear="fProduct" aria-label="Xóa ô mã sản phẩm">×</button>
+                </div>
+            </div>
+            <div class="field grow">
+                <label for="fEmp">Mã nhân viên</label>
+                <div class="clear-wrap">
+                    <input type="text" id="fEmp" placeholder="Ví dụ: NV0001" autocomplete="off">
+                    <button type="button" class="clear-btn" data-clear="fEmp" aria-label="Xóa ô mã nhân viên">×</button>
+                </div>
+            </div>
+            <div class="field">
+                <label for="dateFrom">Từ ngày</label>
+                <input type="date" id="dateFrom">
+            </div>
+            <div class="field">
+                <label for="dateTo">Đến ngày</label>
+                <input type="date" id="dateTo">
+            </div>
+            <div class="field">
+                <label for="pageSize">Số dòng mỗi trang</label>
+                <select id="pageSize">
+                    <option value="20">20</option>
+                    <option value="50" selected>50</option>
+                    <option value="100">100</option>
+                </select>
+            </div>
+            <div class="chips" id="chips">
+                <button type="button" class="chip active" data-range="all">Tất cả</button>
+                <button type="button" class="chip" data-range="today">Hôm nay</button>
+                <button type="button" class="chip" data-range="7d">7 ngày qua</button>
+                <button type="button" class="chip" data-range="month">Tháng này</button>
+            </div>
+        </div>
+
+        <div id="content"></div>
+        <div class="pager-bar hidden" id="pagerBar">
+            <div class="info" id="pagerInfo"></div>
+            <div class="pager" id="pager"></div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const scriptURL = 'https://script.google.com/macros/s/AKfycbw1Afv0CoAMoK-JVjj5H6XJ-40eoA4jgOOneAIHCdHD90Wx_1eTp9hHjqwbTfaqL35i/exec';
+
+    let allRows = [];
+    let viewRows = [];
+    let sortKey = 'date';
+    let sortDir = 'desc';
+    let page = 1;
+
+    const $ = id => document.getElementById(id);
+    const money = n => Number(n || 0).toLocaleString('vi-VN');
+    const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const API = body => fetch(scriptURL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+    }).then(r => r.json());
+
+    // ---------- ĐĂNG NHẬP ----------
+    $('loginForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const btn = $('btnLogin'), msg = $('loginMsg');
+        btn.disabled = true; btn.textContent = 'Đang kiểm tra...';
+        msg.style.color = '#2980b9'; msg.textContent = 'Đang xác thực mật khẩu...';
+
+        API({ action: 'verifyPassword', password: $('loginPassword').value.trim() })
+        .then(res => {
+            if (res.result === 'success') {
+                $('loginOverlay').classList.add('hidden');
+                $('app').classList.remove('hidden');
+                $('loginPassword').value = '';
+                load();
+            } else {
+                msg.style.color = '#c0392b';
+                msg.textContent = res.message || 'Mật khẩu không chính xác!';
+            }
+        })
+        .catch(() => { msg.style.color = '#c0392b'; msg.textContent = 'Lỗi kết nối đến máy chủ!'; })
+        .finally(() => { btn.disabled = false; btn.textContent = 'Xác nhận'; });
+    });
+    $('loginPassword').focus();
+
+    // ---------- CHUẨN HÓA DỮ LIỆU ----------
+    // Đưa mọi kiểu ngày về dd/mm/yyyy (giống trang Admin)
+    function normalizeDate(v) {
+        if (!v) return '';
+        const s = v.toString().trim();
+        let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);       // đã là dd/mm/yyyy
+        if (m) return m[1].padStart(2,'0') + '/' + m[2].padStart(2,'0') + '/' + m[3];
+        const d = new Date(s);                                    // ISO, "Thu Sep 24 2026..."
+        if (!isNaN(d.getTime())) {
+            return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+        }
+        return s;
+    }
+    function dateObj(text) {
+        const m = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+    }
+    const num = v => Number(v) || 0;
+    const first = (row, keys) => { for (const k of keys) if (row[k] !== undefined && row[k] !== null) return row[k]; return ''; };
+
+    // Mã SP = [chữ] + XXX (3 số) + YYY (giá gốc, nghìn đồng) + ZZ (2 số cuối của năm)
+    function costPerUnit(code) {
+        const m = String(code).trim().match(/^[A-Za-z]*\d{3}(\d+)\d{2}$/);
+        return m ? Number(m[1]) * 1000 : null;
+    }
+
+    function normalize(row, idx) {
+        const dateText = normalizeDate(first(row, ['ngay', 'Ngay']));
+        const code = String(first(row, ['MaSP', 'maSP']));
+        const qty = num(first(row, ['SoLuong', 'soLuong']));
+        const total = num(first(row, ['thanhTien', 'ThanhTien']));
+        const unitCost = costPerUnit(code);
+        const cost = unitCost === null ? null : unitCost * qty;   // tiền gốc của cả dòng
+        return {
+            idx, dateText, date: dateObj(dateText),
+            emp:  String(first(row, ['maNV', 'MaNV'])),
+            code,
+            name: String(first(row, ['TenSP', 'tenSP'])),
+            price: num(first(row, ['DonGia', 'donGia'])),
+            qty, total,
+            cost,
+            profit: cost === null ? null : total - cost
+        };
+    }
+
+    // ---------- TẢI DỮ LIỆU ----------
+    function load() {
+        const btn = $('btnRefresh');
+        btn.classList.add('loading'); btn.disabled = true;
+        $('pagerBar').classList.add('hidden');
+        $('content').innerHTML = '<div class="skeleton"><div></div><div></div><div></div><div></div><div></div><div></div></div>';
+
+        API({ action: 'getSales' })
+        .then(res => {
+            if (res.result !== 'success') throw new Error(res.message || 'Máy chủ không trả về dữ liệu.');
+            allRows = (res.data || []).map(normalize);
+            page = 1;
+            applyFilters();
+        })
+        .catch(err => {
+            allRows = []; viewRows = [];
+            updateTotals();
+            $('content').innerHTML = `
+                <div class="state error">
+                    <div class="icon">⚠️</div>
+                    <h3>Không tải được dữ liệu bán hàng</h3>
+                    <p>${esc(err.message)}</p>
+                    <p>Kiểm tra kết nối mạng rồi bấm “Cập nhật dữ liệu”.</p>
+                </div>`;
+        })
+        .finally(() => { btn.classList.remove('loading'); btn.disabled = false; });
+    }
+
+    // ---------- LỌC + SẮP XẾP ----------
+    function applyFilters() {
+        const qProd = $('fProduct').value.trim().toLowerCase();
+        const qEmp = $('fEmp').value.trim().toLowerCase();
+        const from = $('dateFrom').value ? new Date($('dateFrom').value + 'T00:00:00') : null;
+        const to = $('dateTo').value ? new Date($('dateTo').value + 'T23:59:59') : null;
+
+        viewRows = allRows.filter(r => {
+            if (qProd && !(r.code.toLowerCase().includes(qProd) || r.name.toLowerCase().includes(qProd))) return false;
+            if (qEmp && !r.emp.toLowerCase().includes(qEmp)) return false;
+            if (from || to) {
+                if (!r.date) return false;
+                if (from && r.date < from) return false;
+                if (to && r.date > to) return false;
+            }
+            return true;
+        });
+
+        const dir = sortDir === 'asc' ? 1 : -1;
+        viewRows.sort((a, b) => {
+            let x = a[sortKey], y = b[sortKey], c;
+            if (x === null || y === null) { if (x === y) c = 0; else return x === null ? 1 : -1; }
+            else if (sortKey === 'date') c = (x ? x.getTime() : 0) - (y ? y.getTime() : 0);
+            else if (typeof x === 'string') c = x.localeCompare(y, 'vi', { numeric: true, sensitivity: 'base' });
+            else c = x - y;
+            // cùng giá trị thì giữ thứ tự ghi trong bảng (dòng ghi sau = mới hơn)
+            return c !== 0 ? c * dir : (a.idx - b.idx) * dir;
+        });
+
+        updateTotals();
+        render();
+    }
+
+    const sum = k => viewRows.reduce((t, r) => t + (r[k] || 0), 0);
+    function updateTotals() {
+        $('sumTotal').innerHTML = money(sum('total')) + '<small>đ</small>';
+        $('sumCost').innerHTML = money(sum('cost')) + '<small>đ</small>';
+        $('sumProfit').innerHTML = money(sum('profit')) + '<small>đ</small>';
+    }
+
+    // ---------- VẼ BẢNG ----------
+    const COLS = [
+        { key: 'date',   label: 'Ngày' },
+        { key: 'emp',    label: 'Mã NV' },
+        { key: 'code',   label: 'Mã SP' },
+        { key: 'name',   label: 'Tên SP' },
+        { key: 'price',  label: 'Đơn Giá', num: true },
+        { key: 'qty',    label: 'Số Lượng', num: true },
+        { key: 'total',  label: 'Thành Tiền', num: true },
+        { key: 'cost',   label: 'Tiền Gốc', num: true },
+        { key: 'profit', label: 'Lời', num: true }
+    ];
+    const DASH = '<span class="zero">—</span>';
+
+    function render() {
+        const size = Number($('pageSize').value);
+        const pages = Math.max(1, Math.ceil(viewRows.length / size));
+        if (page > pages) page = pages;
+
+        if (!viewRows.length) {
+            $('pagerBar').classList.add('hidden');
+            $('content').innerHTML = allRows.length
+                ? `<div class="state"><div class="icon">🔍</div><h3>Không có dòng nào phù hợp</h3><p>Thử đổi từ khóa hoặc mở rộng khoảng ngày.</p></div>`
+                : `<div class="state"><div class="icon">🧾</div><h3>Chưa có dữ liệu bán hàng</h3><p>Khi có đơn hàng được lưu, các dòng bán sẽ hiện ở đây.</p></div>`;
+            return;
+        }
+
+        const start = (page - 1) * size;
+        const slice = viewRows.slice(start, start + size);
+
+        const head = COLS.map(c => {
+            const sorted = sortKey === c.key;
+            const arrow = sorted ? (sortDir === 'asc' ? '▲' : '▼') : '↕';
+            return `<th class="${c.num ? 'num' : ''} ${sorted ? 'sorted' : ''}" aria-sort="${sorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}">
+                <button type="button" data-sort="${c.key}">${c.label}<span class="arrow">${arrow}</span></button></th>`;
+        }).join('');
+
+        const body = slice.map(r => `
+            <tr>
+                <td data-label="Ngày"><span class="date-main">${esc(r.dateText)}</span></td>
+                <td data-label="Mã NV">${r.emp ? `<span class="code emp">${esc(r.emp)}</span>` : DASH}</td>
+                <td data-label="Mã SP"><span class="code">${esc(r.code)}</span></td>
+                <td data-label="Tên SP" class="name">${esc(r.name)}</td>
+                <td data-label="Đơn Giá" class="num money">${money(r.price)} đ</td>
+                <td data-label="Số Lượng" class="num"><span class="qty">${money(r.qty)}</span></td>
+                <td data-label="Thành Tiền" class="num total">${money(r.total)} đ</td>
+                <td data-label="Tiền Gốc" class="num cost">${r.cost === null ? DASH : money(r.cost) + ' đ'}</td>
+                <td data-label="Lời" class="num profit ${r.profit !== null && r.profit < 0 ? 'neg' : ''}">${r.profit === null ? DASH : money(r.profit) + ' đ'}</td>
+            </tr>`).join('');
+
+        const foot = `
+            <tr>
+                <td colspan="6" class="empty">Tổng cộng (${money(viewRows.length)} dòng, tất cả các trang)</td>
+                <td class="num hl" data-label="Thành tiền">${money(sum('total'))} đ</td>
+                <td class="num" data-label="Tiền gốc">${money(sum('cost'))} đ</td>
+                <td class="num profit" data-label="Tiền lời">${money(sum('profit'))} đ</td>
+            </tr>`;
+
+        $('content').innerHTML = `<div class="table-scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>`;
+        renderPager(pages, start, slice.length);
+    }
+
+    function renderPager(pages, start, count) {
+        $('pagerBar').classList.remove('hidden');
+        $('pagerInfo').textContent = `Hiển thị ${start + 1}–${start + count} trên ${money(viewRows.length)} dòng`;
+        let html = `<button type="button" ${page === 1 ? 'disabled' : ''} data-page="${page - 1}">« Trước</button>`;
+        let prev = 0;
+        for (let p = 1; p <= pages; p++) {
+            if (p === 1 || p === pages || Math.abs(p - page) <= 1) {
+                if (p - prev > 1) html += '<span>…</span>';
+                html += `<button type="button" class="${p === page ? 'active' : ''}" data-page="${p}">${p}</button>`;
+                prev = p;
+            }
+        }
+        html += `<button type="button" ${page === pages ? 'disabled' : ''} data-page="${page + 1}">Sau »</button>`;
+        $('pager').innerHTML = html;
+    }
+
+    // ---------- SỰ KIỆN ----------
+    document.addEventListener('click', e => {
+        const sortBtn = e.target.closest('[data-sort]');
+        if (sortBtn) {
+            const key = sortBtn.dataset.sort;
+            if (sortKey === key) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+            else { sortKey = key; sortDir = ['emp', 'code', 'name'].includes(key) ? 'asc' : 'desc'; }
+            page = 1; applyFilters(); return;
+        }
+        const pageBtn = e.target.closest('[data-page]');
+        if (pageBtn && !pageBtn.disabled) {
+            page = Number(pageBtn.dataset.page); render();
+            $('content').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
+
+    const ymd = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    const setActiveChip = range => document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.range === range));
+
+    $('chips').addEventListener('click', e => {
+        const chip = e.target.closest('.chip'); if (!chip) return;
+        const today = new Date(); let from = '', to = '';
+        if (chip.dataset.range === 'today') { from = to = ymd(today); }
+        else if (chip.dataset.range === '7d') { const d = new Date(today); d.setDate(d.getDate() - 6); from = ymd(d); to = ymd(today); }
+        else if (chip.dataset.range === 'month') { from = ymd(new Date(today.getFullYear(), today.getMonth(), 1)); to = ymd(today); }
+        $('dateFrom').value = from; $('dateTo').value = to;
+        setActiveChip(chip.dataset.range);
+        page = 1; applyFilters();
+    });
+    ['dateFrom', 'dateTo'].forEach(id => $(id).addEventListener('change', () => { setActiveChip(''); page = 1; applyFilters(); }));
+    $('pageSize').addEventListener('change', () => { page = 1; render(); });
+
+    ['fProduct', 'fEmp'].forEach(id => {
+        const input = $(id), btn = document.querySelector(`[data-clear="${id}"]`);
+        input.addEventListener('input', () => { btn.classList.toggle('show', input.value.length > 0); page = 1; applyFilters(); });
+        btn.addEventListener('click', () => { input.value = ''; btn.classList.remove('show'); input.focus(); page = 1; applyFilters(); });
+    });
+    $('btnRefresh').addEventListener('click', load);
+</script>
+</body>
+</html>
