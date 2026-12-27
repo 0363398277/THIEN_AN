@@ -983,6 +983,10 @@
 }
 
 
+.return-tabs { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:9px; font-weight:bold; }
+.return-tabs button { border:1px solid #8e44ad; background:#fff; color:#8e44ad; border-radius:6px; padding:7px 12px; cursor:pointer; font-weight:bold; }
+.return-tabs button.active { background:#8e44ad; color:#fff; }
+.return-order-head { overflow-wrap:anywhere; background:#f4ecf7; border-left:4px solid #8e44ad; padding:8px 10px; margin-top:8px; font-weight:bold; }
 .return-search-box {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
@@ -1079,8 +1083,10 @@
     color: #374151;
 }
 
+.money-red { color:#d90000; font-weight:900; font-size:20px; }
+
 .return-summary-total {
-    color: #8e44ad;
+    color: #d90000;
     font-size: 20px;
     font-weight: 900;
 }
@@ -1203,6 +1209,9 @@
         #noticeModal { z-index: 20000; }
         #qtyModal { z-index: 10002; }
         .notice-card { max-width: 440px; text-align: center; padding: 28px 24px 22px; }
+        .notice-card.has-table { max-width: 720px; width: 95%; box-sizing: border-box; padding: 20px 14px; max-height: 92vh; overflow-y: auto; }
+        #noticeExtra { overflow: auto; max-height: 45vh; margin-bottom: 10px; }
+        #noticeExtra:empty { display: none; }
         .notice-icon { font-size: 46px; line-height: 1; margin-bottom: 8px; }
         .notice-title { font-size: 18px; font-weight: bold; margin: 0 0 10px; color: #2c3e50; }
         .notice-text { font-size: 15px; color: #444; line-height: 1.5; white-space: pre-line; word-break: break-word; text-align: left; background: #f8fafc; border-radius: 8px; padding: 10px 14px; max-height: 50vh; overflow-y: auto; }
@@ -1447,8 +1456,7 @@
     </div>
 </div>
 
-<div class="modal-overlay" id="returnModal"
-     onclick="closeModal(event, 'returnModal')">
+<div class="modal-overlay" id="returnModal">
 
     <div class="modal-card"
          style="max-width:900px;"
@@ -1464,24 +1472,21 @@
         </h2>
 
         <div class="return-search-box">
-            <label for="returnPhoneInput"
-                   style="display:block;font-weight:bold;margin-bottom:7px;">
-                Số điện thoại khách hàng:
-            </label>
-
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <input
                     id="returnPhoneInput"
-                    type="tel"
-                    inputmode="numeric"
+                    type="text"
                     maxlength="15"
-                    placeholder="Nhập số điện thoại đã mua hàng"
+                    autocomplete="off"
+                    aria-label="Số điện thoại hoặc mã nhân viên"
+                    placeholder="Nhập số điện thoại hoặc mã nhân viên"
+                    onkeydown="if(event.key==='Enter')findReturnPurchases()"
                     style="flex:1;min-width:180px;margin:0;">
 
                 <button class="return-submit"
                         id="btnFindReturns"
                         onclick="findReturnPurchases()">
-                    Tìm đơn hàng
+                    Tìm kiếm
                 </button>
             </div>
 
@@ -1491,6 +1496,12 @@
         </div>
 
         
+<div class="return-tabs" id="returnViewTabs" style="display:none">
+    <span>Xem theo:</span>
+    <button type="button" id="returnViewOrder" class="active" onclick="setReturnView('order')">Mã đơn hàng</button>
+    <button type="button" id="returnViewProduct" onclick="setReturnView('product')">Sản phẩm</button>
+</div>
+
 <div id="returnPurchaseList" class="return-list"></div>
 
 <div class="return-summary" id="returnSummary">
@@ -1525,7 +1536,9 @@
     <div class="modal-card notice-card" id="noticeCard" onclick="event.stopPropagation()">
         <div class="notice-icon" id="noticeIcon"></div>
         <div class="notice-title" id="noticeTitle"></div>
+        <div id="noticeExtra"></div>
         <div class="notice-text" id="noticeText"></div>
+        <input type="password" id="noticePassword" class="checkout-input" placeholder="Nhập mật khẩu admin" autocomplete="new-password" style="display:none; margin-top:10px;" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('noticeOkBtn').click();}">
         <div class="notice-actions">
             <button type="button" class="notice-btn-cancel" id="noticeCancelBtn">Hủy</button>
             <button type="button" class="notice-btn-ok" id="noticeOkBtn">Đồng ý</button>
@@ -1614,16 +1627,39 @@
         document.getElementById('noticeCard').className = 'modal-card notice-card t-' + type;
         document.getElementById('noticeIcon').textContent = meta[0];
         document.getElementById('noticeTitle').textContent = opts.title || meta[1];
-        document.getElementById('noticeText').textContent = body;
+        const iconEl = document.getElementById('noticeIcon');
+        iconEl.style.display = opts.table ? 'none' : '';
+        const extra = document.getElementById('noticeExtra');
+        extra.innerHTML = '';
+        if (opts.table) {
+            extra.appendChild(opts.table);
+            document.getElementById('noticeCard').classList.add('has-table');
+        }
+        const textEl = document.getElementById('noticeText');
+        textEl.textContent = body;
+        // Tô đỏ số tiền cần làm nổi bật
+        const at = opts.highlight ? body.indexOf(opts.highlight) : -1;
+        if (at >= 0) {
+            const money = document.createElement('span');
+            money.className = 'money-red';
+            money.textContent = opts.highlight;
+            textEl.textContent = '';
+            textEl.append(body.slice(0, at), money, body.slice(at + opts.highlight.length));
+        }
 
         const okBtn = document.getElementById('noticeOkBtn');
         const cancelBtn = document.getElementById('noticeCancelBtn');
         okBtn.textContent = opts.yesText || 'Đồng ý';
         cancelBtn.style.display = opts.onYes ? 'block' : 'none';
+        const passEl = document.getElementById('noticePassword');
+        passEl.value = '';
+        passEl.style.display = opts.askPassword ? 'block' : 'none';
         okBtn.onclick = function () {
             const yes = opts.onYes;
+            const password = passEl.value.trim();
+            if (opts.askPassword && !password) { passEl.focus(); return; }
             hideNotice(true);
-            if (yes) yes();
+            if (yes) yes(password);
         };
         cancelBtn.onclick = function () { hideNotice(false); };
         noticeOnClose = null;
@@ -1634,12 +1670,12 @@
         const overlay = document.getElementById('noticeModal');
         overlay.onclick = function (e) { if (e.target === overlay && !opts.onYes) hideNotice(false); };
         overlay.style.display = 'flex';
-        okBtn.focus();
+        (opts.askPassword ? passEl : okBtn).focus();
     }
 
     function showConfirm(message, onYes, opts) {
         opts = opts || {};
-        showNotice(message, { type: 'confirm', title: opts.title, yesText: opts.yesText || 'Đồng ý', onYes: onYes });
+        showNotice(message, { type: 'confirm', title: opts.title, yesText: opts.yesText || 'Đồng ý', onYes: onYes, highlight: opts.highlight, askPassword: opts.askPassword, table: opts.table });
     }
 
     // ===== KHUNG NHẬP SỐ LƯỢNG KHI BẤM MUA =====
@@ -2627,6 +2663,40 @@ document.addEventListener('input', function(event) {
 
 let returnPurchaseData = [];
 let returnSubmitting = false;
+let returnSearchBy = 'phone';   // 'phone' | 'staff'
+let returnView = 'order';       // 'order' | 'product'
+
+// Tối đa 6 ký tự (hoặc có chữ) là mã nhân viên, còn lại là số điện thoại
+function detectReturnSearchBy(value) {
+    return value.length <= 6 || /[^0-9+ .]/.test(value) ? 'staff' : 'phone';
+}
+
+// Mã đơn = ngày tháng năm - giờ phút giây - mã nhân viên - SĐT khách (nếu có)
+function buildOrderCode(item) {
+    const text = String(item.ngay || '');
+    const pad = v => String(v || 0).padStart(2, '0');
+    let date = '', time = '';
+    if (/^\d{4}-\d\d-\d\dT.*(Z|[+-]\d\d:?\d\d)$/.test(text)) {
+        const d = new Date(text);   // đổi về giờ trên máy
+        date = pad(d.getDate()) + pad(d.getMonth() + 1) + d.getFullYear();
+        time = pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+    } else {
+        const iso = text.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+        const vn = text.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        const t = text.match(/(\d{1,2}):(\d\d)(?::(\d\d))?/);
+        if (iso) date = pad(iso[3]) + pad(iso[2]) + iso[1];
+        else if (vn) date = pad(vn[1]) + pad(vn[2]) + vn[3];
+        if (t) time = pad(t[1]) + t[2] + pad(t[3]);
+    }
+    return [date, time, item.maNV, item.customerPhone].filter(Boolean).join('-');
+}
+
+function setReturnView(view) {
+    returnView = view;
+    document.getElementById('returnViewOrder').classList.toggle('active', view === 'order');
+    document.getElementById('returnViewProduct').classList.toggle('active', view === 'product');
+    renderReturnList();
+}
 
 function openReturnModal() {
     document.getElementById('returnModal').style.display = 'flex';
@@ -2637,6 +2707,8 @@ function openReturnModal() {
 
     returnPurchaseData = [];
     returnSubmitting = false;
+    document.getElementById('returnViewTabs').style.display = 'none';
+    setReturnView('order');   // mặc định xem theo mã đơn hàng
 
     setTimeout(() => {
         document.getElementById('returnPhoneInput').focus();
@@ -2656,7 +2728,9 @@ function findReturnPurchases() {
 
     if (!phone) {
         msg.style.color = '#c0392b';
-        msg.innerText = 'Vui lòng nhập số điện thoại khách hàng.';
+        msg.innerText = returnSearchBy === 'staff'
+            ? 'Vui lòng nhập mã nhân viên.'
+            : 'Vui lòng nhập số điện thoại khách hàng.';
         return;
     }
 
@@ -2667,13 +2741,17 @@ function findReturnPurchases() {
 
     returnPurchaseData = [];
     btn.disabled = true;
+    returnSearchBy = detectReturnSearchBy(phone);
+    document.getElementById('returnViewTabs').style.display = 'none';
 
     fetch(scriptURL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
             action: 'getReturnPurchases',
-            customerPhone: phone
+            searchBy: returnSearchBy,
+            customerPhone: returnSearchBy === 'phone' ? phone : '',
+            staffCode: returnSearchBy === 'staff' ? phone : ''
         })
     })
     .then(r => r.json())
@@ -2683,77 +2761,26 @@ function findReturnPurchases() {
         }
 
         const rows = res.data || [];
+        // Bổ sung thông tin đã biết từ ô tìm kiếm
+        rows.forEach(item => {
+            if (returnSearchBy === 'phone') item.customerPhone = item.customerPhone || phone;
+            else item.maNV = item.maNV || phone;
+        });
         returnPurchaseData = rows;
 
         if (!rows.length) {
             msg.style.color = '#c0392b';
-            msg.innerText = 'Không tìm thấy đơn hàng nào có số điện thoại này.';
+            msg.innerText = returnSearchBy === 'staff'
+                ? 'Không tìm thấy đơn hàng nào của mã nhân viên này.'
+                : 'Không tìm thấy đơn hàng nào có số điện thoại này.';
             return;
         }
 
         msg.style.color = '#27ae60';
         msg.innerText = 'Tìm thấy ' + rows.length + ' dòng sản phẩm đã mua.';
 
-        rows.forEach((item, index) => {
-            const div = document.createElement('div');
-            div.className = 'return-item';
-
-            const img = document.createElement('img');
-            img.src = item.anh || fallbackSVG;
-            img.onerror = function() {
-                this.onerror = null;
-                this.src = fallbackSVG;
-            };
-
-            const info = document.createElement('div');
-            info.className = 'return-item-info';
-
-            const title = document.createElement('strong');
-            title.textContent =
-                (item.tenSP || '') + ' (' + (item.maSP || '') + ')';
-
-            const p1 = document.createElement('p');
-            p1.textContent =
-                'Ngày mua: ' + item.ngay +
-                ' · Đơn giá: ' + formatReturnMoney(item.donGia);
-
-            const p2 = document.createElement('p');
-            p2.textContent =
-                'Đã mua: ' + item.soLuongMua +
-                ' · Đã trả: ' + item.soLuongDaTra +
-                ' · Còn được trả: ' + item.conDuocTra;
-
-            info.append(title, p1, p2);
-
-            const controls = document.createElement('div');
-            controls.className = 'return-item-controls';
-
-            const qty = document.createElement('input');
-            qty.type = 'number';
-            qty.className = 'return-qty';
-            qty.min = '0';
-            qty.max = String(item.conDuocTra);
-            qty.step = '1';
-            qty.value = '0';
-            qty.dataset.index = String(index);
-            qty.disabled = item.conDuocTra <= 0;
-            qty.placeholder = 'SL trả';
-
-            qty.addEventListener('input', updateReturnSummary);
-
-            const status = document.createElement('div');
-            status.style.fontSize = '12px';
-            status.style.color = item.conDuocTra > 0 ? '#27ae60' : '#c0392b';
-            status.style.fontWeight = 'bold';
-            status.textContent =
-                item.conDuocTra > 0 ? 'Có thể trả' : 'Đã trả đủ';
-
-            controls.append(qty, status);
-            div.append(img, info, controls);
-            list.appendChild(div);
-        });
-
-        updateReturnSummary();
+        document.getElementById('returnViewTabs').style.display = 'flex';
+        setReturnView('order');
     })
     .catch(err => {
         msg.style.color = '#c0392b';
@@ -2762,6 +2789,104 @@ function findReturnPurchases() {
     .finally(() => {
         btn.disabled = false;
     });
+}
+
+function createReturnRow(item, index) {
+    const div = document.createElement('div');
+    div.className = 'return-item';
+
+    const img = document.createElement('img');
+    img.src = item.anh || fallbackSVG;
+    img.onerror = function() {
+        this.onerror = null;
+        this.src = fallbackSVG;
+    };
+
+    const info = document.createElement('div');
+    info.className = 'return-item-info';
+
+    const title = document.createElement('strong');
+    title.textContent =
+        (item.tenSP || '') + ' (' + (item.maSP || '') + ')';
+
+    const p1 = document.createElement('p');
+    p1.textContent =
+        'Ngày mua: ' + item.ngay +
+        (returnView === 'product' ? ' · Mã đơn: ' + buildOrderCode(item) : '') +
+        (item.maNV ? ' · NV: ' + item.maNV : '') +
+        (item.customerPhone ? ' · SĐT: ' + item.customerPhone : '') +
+        ' · Đơn giá: ' + formatReturnMoney(item.donGia);
+
+    const p2 = document.createElement('p');
+    p2.textContent =
+        'Đã mua: ' + item.soLuongMua +
+        ' · Đã trả: ' + item.soLuongDaTra +
+        ' · Còn được trả: ' + item.conDuocTra;
+
+    info.append(title, p1, p2);
+
+    const controls = document.createElement('div');
+    controls.className = 'return-item-controls';
+
+    const qty = document.createElement('input');
+    qty.type = 'number';
+    qty.className = 'return-qty';
+    qty.min = '0';
+    qty.max = String(item.conDuocTra);
+    qty.step = '1';
+    qty.value = '0';
+    qty.dataset.index = String(index);
+    qty.disabled = item.conDuocTra <= 0;
+    qty.placeholder = 'SL trả';
+
+    qty.addEventListener('input', updateReturnSummary);
+
+    const status = document.createElement('div');
+    status.style.fontSize = '12px';
+    status.style.color = item.conDuocTra > 0 ? '#27ae60' : '#c0392b';
+    status.style.fontWeight = 'bold';
+    status.textContent =
+        item.conDuocTra > 0 ? 'Có thể trả' : 'Đã trả đủ';
+
+    controls.append(qty, status);
+    div.append(img, info, controls);
+
+    return div;
+}
+
+function renderReturnList() {
+    const list = document.getElementById('returnPurchaseList');
+
+    // Giữ lại số lượng đã nhập khi đổi chế độ xem
+    const typed = {};
+    list.querySelectorAll('.return-qty').forEach(i => typed[i.dataset.index] = i.value);
+    list.innerHTML = '';
+
+    const groups = new Map();
+    returnPurchaseData.forEach((item, index) => {
+        const key = returnView === 'order' ? buildOrderCode(item) : 'all';
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(index);
+    });
+
+    groups.forEach(indexes => {
+        if (returnView === 'order') {
+            const first = returnPurchaseData[indexes[0]];
+            const head = document.createElement('div');
+            head.className = 'return-order-head';
+            head.textContent =
+                '🧾 Đơn ' + buildOrderCode(first) +
+                ' · ' + indexes.length + ' dòng sản phẩm';
+            list.appendChild(head);
+        }
+        indexes.forEach(index => {
+            const row = createReturnRow(returnPurchaseData[index], index);
+            if (typed[index] !== undefined) row.querySelector('.return-qty').value = typed[index];
+            list.appendChild(row);
+        });
+    });
+
+    if (returnPurchaseData.length) updateReturnSummary();
 }
 
 function getSelectedReturns() {
@@ -2827,13 +2952,55 @@ function updateReturnSummary() {
     button.disabled = selected.length === 0 || invalid || returnSubmitting;
 }
 
+// Bảng sản phẩm hoàn trả, trình bày giống giỏ hàng
+function buildReturnTable(selected) {
+    const table = document.createElement('table');
+    table.className = 'cart-table';
+    table.style.marginTop = '0';
+
+    const headRow = table.createTHead().insertRow();
+    ['Ảnh SP', 'Mã SP', 'Tên Sản Phẩm', 'Đơn Giá', 'SL Trả', 'Thành Tiền'].forEach(text => {
+        const th = document.createElement('th');
+        th.textContent = text;
+        headRow.appendChild(th);
+    });
+
+    const body = table.createTBody();
+    selected.forEach(entry => {
+        const item = entry.item;
+        const row = body.insertRow();
+
+        const img = document.createElement('img');
+        img.src = item.anh || fallbackSVG;
+        img.onerror = function () { this.onerror = null; this.src = fallbackSVG; };
+        row.insertCell().appendChild(img);
+
+        [
+            item.maSP,
+            item.tenSP,
+            formatReturnMoney(item.donGia),
+            entry.quantity,
+            formatReturnMoney(Number(item.donGia || 0) * entry.quantity)
+        ].forEach(value => row.insertCell().textContent = value);
+    });
+
+    return table;
+}
+
 function submitAllReturns() {
     if (returnSubmitting) return;
 
     const selected = getSelectedReturns();
-    const phone = document.getElementById('returnPhoneInput').value.trim();
+    let phone = document.getElementById('returnPhoneInput').value.trim();
 
-    if (!phone) {
+    if (returnSearchBy === 'staff') {
+        const phones = [...new Set(selected.map(e => String(e.item.customerPhone || '')))];
+        if (phones.length > 1) {
+            showNotice('Mỗi lần chỉ trả hàng cho một khách hàng. Vui lòng chọn sản phẩm của cùng một số điện thoại.');
+            return;
+        }
+        phone = phones[0] || '';
+    } else if (!phone) {
         showNotice('Vui lòng nhập số điện thoại khách hàng.');
         return;
     }
@@ -2868,23 +3035,16 @@ function submitAllReturns() {
         0
     );
 
-    const detail = selected.map(entry =>
-        '- ' + entry.item.tenSP +
-        ': ' + entry.quantity + ' sản phẩm'
-    ).join('\n');
-
     showConfirm(
-        'XÁC NHẬN TRẢ NHIỀU SẢN PHẨM\n\n' +
-        detail +
-        '\n\nTổng số lượng: ' + totalQuantity +
+        'Tổng số lượng: ' + totalQuantity +
         '\nTổng tiền hoàn dự kiến: ' + formatReturnMoney(totalRefund) +
         '\n\nBạn có chắc chắn muốn thực hiện?'
-    , function () {
-        doSubmitReturn(selected, phone);
-    }, { title: 'Xác nhận trả hàng', yesText: 'Xác nhận trả' });
+    , function (password) {
+        doSubmitReturn(selected, phone, password);
+    }, { table: buildReturnTable(selected), askPassword: true, title: 'Xác nhận trả hàng', yesText: 'Xác nhận trả', highlight: formatReturnMoney(totalRefund) });
 }
 
-function doSubmitReturn(selected, phone) {
+function doSubmitReturn(selected, phone, password) {
 
     returnSubmitting = true;
 
@@ -2894,6 +3054,7 @@ function doSubmitReturn(selected, phone) {
 
     const items = selected.map(entry => ({
         sourceRow: entry.sourceRow,
+        maSP: String(entry.item.maSP || ''),
         quantity: entry.quantity
     }));
 
@@ -2902,6 +3063,7 @@ function doSubmitReturn(selected, phone) {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
             action: 'returnSale',
+            password: password,
             customerPhone: phone,
             items: items
         })
@@ -2916,13 +3078,16 @@ function doSubmitReturn(selected, phone) {
             '✅ TRẢ HÀNG THÀNH CÔNG!\n\n' +
             'Số sản phẩm đã trả: ' + res.totalQuantity +
             '\nSố dòng sản phẩm: ' + res.itemCount +
-            '\nTổng tiền cần hoàn lại: ' + formatReturnMoney(res.totalRefund) +
+            '\nTổng tiền hoàn trả: ' + formatReturnMoney(res.totalRefund) +
             '\nĐiểm thưởng bị trừ: ' +
             Number(res.totalPointsDeducted || 0).toLocaleString('vi-VN') +
-            ' điểm'
+            ' điểm',
+            { highlight: formatReturnMoney(res.totalRefund) }
         );
 
         returnSubmitting = false;
+        button.textContent = '↩️ XÁC NHẬN TRẢ HÀNG';
+        document.getElementById('returnPurchaseList').innerHTML = '';
 
         loadProducts();
         findReturnPurchases();
